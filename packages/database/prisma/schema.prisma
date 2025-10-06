@@ -1,0 +1,133 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  cases     Case[]
+  
+  @@map("users")
+}
+
+model Case {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  clinicName  String
+  dentistName String?
+  status      String @default("DRAFT") // DRAFT, IN_PROGRESS, COMPLETED, PUBLISHED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  metrics     CaseMetrics[]
+  copyReferences CopyReference[]
+  generatedCopies GeneratedCopy[]
+  
+  @@map("cases")
+}
+
+model CaseMetrics {
+  id        String   @id @default(cuid())
+  period    String   // "Mês 1", "Mês 2", "Mês 3", etc.
+  month     Int?
+  year      Int?
+  
+  // Métricas de Marketing
+  leadsGenerated     Int
+  costPerLead        Float
+  appointments       Int
+  attendances        Int
+  closures           Int
+  
+  // Métricas Financeiras
+  totalRevenue       Float
+  averageTicket      Float
+  investment         Float
+  netProfit          Float
+  roi                Float // ROI em percentual
+  
+  // Métricas de Performance
+  attendanceRate     Float // Taxa de comparecimento
+  conversionRate     Float // Taxa de conversão
+  growthRate         Float // Taxa de crescimento
+  
+  // Metadados
+  notes              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  
+  caseId String
+  case   Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  
+  @@unique([caseId, period])
+  @@map("case_metrics")
+}
+
+model CopyReference {
+  id          String   @id @default(cuid())
+  title       String
+  type        String // STATIC_POST, CAROUSEL, VIDEO_SCRIPT, STORY, REEL
+  content     String   // Conteúdo da copy de referência
+  description String?  // Descrição do contexto da copy
+  
+  // Metadados da copy
+  targetAudience String? // Público-alvo
+  tone          String? // Tom da comunicação
+  keyElements   String? // Elementos-chave (storytelling, métricas, etc.) - JSON string
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  caseId String
+  case   Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  
+  @@map("copy_references")
+}
+
+model GeneratedCopy {
+  id          String   @id @default(cuid())
+  type        String // STATIC_POST, CAROUSEL, VIDEO_SCRIPT, STORY, REEL
+  title       String
+  content     String   // Copy gerada pela IA
+  
+  // Metadados da geração
+  prompt      String   // Prompt usado para gerar
+  referenceIds String   // IDs das referências usadas (JSON string)
+  aiModel     String?  // Modelo de IA usado
+  confidence  Float?   // Confiança da IA (0-1)
+  
+  // Status e feedback
+  status      String @default("DRAFT") // DRAFT, REVIEW, APPROVED, REJECTED
+  feedback    String? // Feedback do usuário
+  approved    Boolean @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  caseId String
+  case   Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  
+  @@map("generated_copies")
+}
+
+// Enums convertidos para strings devido ao SQLite
+// CaseStatus: DRAFT, IN_PROGRESS, COMPLETED, PUBLISHED
+// CopyType: STATIC_POST, CAROUSEL, VIDEO_SCRIPT, STORY, REEL  
+// GeneratedCopyStatus: DRAFT, REVIEW, APPROVED, REJECTED
+
